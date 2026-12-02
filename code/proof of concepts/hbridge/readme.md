@@ -56,4 +56,8 @@ De POC werkt: getest op de hardware op 20/11/2026.
 | 4 | A en B volle snelheid achteruit | |
 | 5 | A en B stil | |
 
+Seriële monitor tijdens de test (de 5 testen worden telkens herhaald):
+
+![seriële monitor H-brug](seriele%20monitor.png)
+
 *(foto / video van de werkende opstelling nog toe te voegen)*

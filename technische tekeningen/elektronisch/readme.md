@@ -22,6 +22,7 @@ Elektronisch schema van de plan B opstelling, getekend in EasyEDA.
 * elke sensoruitgang D1 … D8 heeft een weerstand van 100 kΩ naar GND (R2 t/m R9)
 * de DRV8833 wordt rechtstreeks gevoed door de batterijen (na de schakelaar), de rest via de buck converter op 3,3 V
 * power-led met 220 Ω tussen 3,3 V en GND
+* ontkoppelcondensatoren 100 nF: C1 tussen 3V3 en GND van de ESP32, C2 tussen VCC en GND van de DRV8833
 
 Aandachtspunten (nog aan te passen in het schema):
 * EEPROM-symbool heet FM24C256, gebruikte component is AT24C256
