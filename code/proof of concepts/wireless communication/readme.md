@@ -7,9 +7,9 @@ minimale hard- en software waarmee aangetoond wordt dat duplex kan gecommuniceer
 * voeding: 18650-batterij → schakelaar → DC-DC buck naar 3,3 V (of via USB)
 
 ### schema
-[schema communicatie.pdf](schema%20communicatie.pdf)
+[schema communicatie.pdf](schema%20communicatie.pdf) · EasyEDA-bronbestand: [schema communicatie.epro2](schema%20communicatie.epro2)
 
-Op het schema staat ook de I2C-EEPROM (SDA = GPIO6, SCL = GPIO5). Die wordt in deze proof of concept niet gebruikt, pas in het basisprogramma.
+Op het schema staat ook de I2C-EEPROM (SDA = RX/GPIO44, SCL = TX/GPIO43). Die wordt in deze proof of concept niet gebruikt, pas in het basisprogramma.
 
 ### code
 [Wireless_communication.ino](Wireless_communication/Wireless_communication.ino)
