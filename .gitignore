@@ -1,0 +1,6 @@
+# wifi-wachtwoord en andere geheimen: enkel lokaal (zie secrets_example.h)
+secrets.h
+
+# PlatformIO / editor
+.pio/
+.vscode/
