@@ -14,14 +14,14 @@ De pinnamen zijn die van het opschrift op de module (en van het symbool `DRV8833
 |---|---|---|---|
 | VCC | VM | voedingsspanning motoren (2,7 – 10,8 V) | batterij + (2S Li-ion, na de schakelaar) |
 | GND | GND | massa | GND (gemeenschappelijk met ESP32 en buck converter) |
-| IN1 | AIN1 | ingang kanaal A | GPIO13 |
-| IN2 | AIN2 | ingang kanaal A | GPIO12 |
-| IN3 | BIN1 | ingang kanaal B | GPIO4 |
-| IN4 | BIN2 | ingang kanaal B | GPIO3 |
-| OUT1 | AOUT1 | uitgang kanaal A | motor A (M1) |
-| OUT2 | AOUT2 | uitgang kanaal A | motor A (M1) |
-| OUT3 | BOUT1 | uitgang kanaal B | motor B (M2) |
-| OUT4 | BOUT2 | uitgang kanaal B | motor B (M2) |
+| IN1 | AIN1 | ingang kanaal A | GPIO13 (PWM) |
+| IN2 | AIN2 | ingang kanaal A | GND (robot rijdt enkel vooruit) |
+| IN3 | BIN1 | ingang kanaal B | GPIO4 (PWM) |
+| IN4 | BIN2 | ingang kanaal B | GND (robot rijdt enkel vooruit) |
+| OUT1 | AOUT1 | uitgang kanaal A | linkermotor |
+| OUT2 | AOUT2 | uitgang kanaal A | linkermotor |
+| OUT3 | BOUT1 | uitgang kanaal B | rechtermotor |
+| OUT4 | BOUT2 | uitgang kanaal B | rechtermotor |
 | EEP | nSLEEP | enable: hoog = actief, laag = slaapstand (alle uitgangen uit) | aan 3,3 V, zodat de driver altijd actief is |
 | ULT | nFAULT | foutmelding (open drain): wordt laag bij overstroom, oververhitting of te lage voedingsspanning | ongebruikt, of aan een vrije GPIO (met `INPUT_PULLUP`) om fouten te detecteren |
 
