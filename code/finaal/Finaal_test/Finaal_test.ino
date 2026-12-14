@@ -89,7 +89,7 @@ const int      MAX_PWM         = 180;     // 6 V-motoren op 7,4-8,4 V: nooit mee
 // AANGEPAST: terug op 1.0f. Het wegdraaien kwam door de verkeerde sensorvolgorde.
 // Test opgetild: lijn rechts onder de sensor -> linkerwiel sneller. Zo niet: -1.0f.
 const float    STUUR_RICHTING = 1.0f;
-const float    BOCHT_REM = 0.65f;       // 11/12: was 0.5 (vloog uit de bocht). In een scherpe bocht nog 35 % van maxSpeed
+const float    BOCHT_REM = 0.75f;       // 14/12: scherpere bochten -> in een scherpe bocht nog 25 % van maxSpeed (was 0.5 / 0.65)
 const float    SCHAAL_L = 1.00f;   // verlaag (0.80 - 1.00) bij de snellere motor als de robot wegdraait
 const float    SCHAAL_R = 1.00f;
 const unsigned long KWIJT_MS = 500;       // NIEUW: was 2500; stoppen als de lijn zo lang weg is
@@ -105,17 +105,21 @@ const unsigned int IR_WACHT_US = 200;    // wachttijd na schakelen van de leds v
 
 // NIEUW 09/12: lijn en kruispunten (genormaliseerd: wit 0, zwart 1000)
 const int      LIJN_DREMPEL  = 250;      // vanaf hier telt een sensor als "zwart"
-const int      KRUIS_AANTAL  = 5;        // 11/12: zoveel van de 8 sensoren zwart = kruispunt (was 4 van 6)
-const unsigned long KRUIS_MS = 150;      // zo lang rechtdoor (vorige positie) op een kruispunt
+const int      KRUIS_AANTAL  = 4;        // 14/12: was 5 (schuin gekruiste lijn werd niet herkend). Zoveel van de 8 zwart = kruispunt
+const unsigned long KRUIS_MS = 150;      // 14/12: rechtdoor tot zo lang NA het kruispunt (zolang 3+ zwart: altijd rechtdoor)
+const unsigned long KRUIS_MAX_MS = 800;  // 14/12: nooit langer dan dit rechtdoor (veiligheid)
+const long     KRUIS_RECHT   = 1000;     // 14/12: |positie| kleiner = robot rijdt recht -> 3 zwart is al een kruispunt
+const unsigned long VLAK_MS  = 300;      // 14/12: zo lang ALLE sensoren zwart = zwart vlak of rand -> stoppen
+const int      MIN_PWM       = 70;       // 14/12: minimum PWM voor het buitenste wiel (lager = N20 blijft staan in de bocht)
 
 // NIEUW 09/12: snelheid (constanten; de EEPROM-structuur is vol)
 const float    DODE_ZONE     = 0.04f;    // |fout| kleiner dan dit (±1 mm) = 0 voor P en I
 const float    E_RECHT       = 0.15f;    // |fout| kleiner = recht stuk
 const unsigned long BOOST_NA_MS = 300;   // zo lang recht voor de boost begint
-const float    BOOST         = 1.15f;    // 11/12: was 1.30. Snelheid op rechte stukken = maxSpeed x BOOST
-const float    E_BOCHT       = 0.30f;    // 11/12: was 0.50 (vroeger remmen). |fout| groter = bocht -> meteen remmen
-const float    D_REM         = 3.0f;     // 11/12: was 6.0. |afgeleide| groter (fout per seconde) = bocht komt eraan -> remmen
-const float    KWIJT_FACTOR  = 0.40f;    // 11/12: was 0.60. Snelheid als de lijn kwijt is = maxSpeed x 0,4
+const float    BOOST         = 1.15f;    // 14/12: was 1.30. Snelheid op rechte stukken = maxSpeed x BOOST
+const float    E_BOCHT       = 0.30f;    // 14/12: was 0.50 (vroeger remmen). |fout| groter = bocht -> meteen remmen
+const float    D_REM         = 3.0f;     // 14/12: was 6.0. |afgeleide| groter (fout per seconde) = bocht komt eraan -> remmen
+const float    KWIJT_FACTOR  = 0.40f;    // 14/12: was 0.60. Snelheid als de lijn kwijt is = maxSpeed x 0,4
 const float    VERSNELLING   = 300.0f;   // optrekken: max PWM-stappen per seconde (remmen gaat meteen)
 const unsigned long START_MS = 500;      // eerste 0,5 s na start niet sneller dan bochtsnelheid
 
@@ -123,9 +127,10 @@ const unsigned long START_MS = 500;      // eerste 0,5 s na start niet sneller d
 const uint8_t  TE_TRAAG_MAX  = 3;        // zoveel cycli na elkaar rekentijd > 2 x cyclustijd = stoppen
 
 const uint8_t  AANTAL_SENSOREN = 8;
-// 11/12: origineel Pololu-bord -> alle 8 sensoren D1..D8 (index 0..7) worden gebruikt (was D2..D7).
-const uint8_t  EERSTE_ACTIEF = 0, LAATSTE_ACTIEF = 7;
-const long     MAX_POS = 3500;            // positie loopt van -3500 (links, D8) tot +3500 (rechts, D1)
+// 11/12: origineel Pololu-bord, alle 8 sensoren aangesloten.
+// 14/12: D1 en D8 (de buitenste) worden NIET gebruikt -> enkel D7..D2 (index 1..6).
+const uint8_t  EERSTE_ACTIEF = 1, LAATSTE_ACTIEF = 6;
+const long     MAX_POS = 2500;            // 14/12: was 3500. Positie loopt van -2500 (links, D7) tot +2500 (rechts, D2)
 // AANGEPAST 07/12: volgens de echte bedrading op de robot (was {1, 2, 5, 6, 7, 8, 9, 10}).
 // Na deze wijziging OPNIEUW KALIBREREN (wit + zwart).
 // 11/12: omgedraaid, D1 zit fysiek RECHTS. Index 0 = meest linkse sensor (D8) ... index 7 = D1.
@@ -184,7 +189,7 @@ volatile unsigned long flankTijd = 0;
 
 int  sensorRaw[AANTAL_SENSOREN];    // ruwe ADC-waarde (0 - 4095)
 int  sensorNorm[AANTAL_SENSOREN];   // genormaliseerd: wit = 0, zwart = 1000
-long lijnPositie = 0;               // -3500 (links, D8) ... 0 (midden) ... +3500 (rechts, D1)
+long lijnPositie = 0;               // -2500 (links, D7) ... 0 (midden) ... +2500 (rechts, D2)
 long laatstePositie = 0;
 bool lijnGezien = false;
 unsigned long kwijtSinds = 0;
@@ -531,7 +536,7 @@ void lijnKwijt() {
 
 // NIEUW 09/12: lijnpositie in 4 stappen
 //   1) tel de zwarte sensoren
-//   2) kruispunt (KRUIS_AANTAL of meer zwart): KRUIS_MS lang de vorige positie houden = rechtdoor
+//   2) kruispunt: de vorige positie houden = rechtdoor (details zie hieronder)
 //   3) achtergrond aftrekken en de zwarte groepen zoeken; volg de groep die het dichtst
 //      bij de vorige positie ligt (een zijtak of een stuk lijn ernaast wordt genegeerd)
 //   4) gewogen gemiddelde over die groep + 1 buur aan elke kant
@@ -543,21 +548,45 @@ void calculatePosition() {
     if (sensorNorm[i] >= LIJN_DREMPEL) zwart++;
   }
 
-  // 2) kruispunt
-  if (zwart >= KRUIS_AANTAL) {
-    if (!opKruispunt) {
-      opKruispunt = true;
-      kruisTot = millis() + KRUIS_MS;
-      if (runRobot) aantalKruispunten++;
+  // 14/12: alle sensoren lang zwart = geen kruispunt maar een zwart vlak of de rand van de baan -> stoppen
+  static unsigned long volZwartSinds = 0;
+  if (zwart == LAATSTE_ACTIEF - EERSTE_ACTIEF + 1) {
+    if (volZwartSinds == 0) volZwartSinds = millis();
+    if (runRobot && millis() - volZwartSinds > VLAK_MS) {
+      volZwartSinds = 0;
+      stopMet("Gestopt: " + String(VLAK_MS) + " ms alles zwart (zwart vlak of rand van de baan).");
     }
-    if ((long)(millis() - kruisTot) < 0) {
-      lijnPositie = laatstePositie;
+  } else {
+    volZwartSinds = 0;
+  }
+
+  // 2) kruispunt (AANGEPAST 14/12: sloeg soms af op een kruispunt)
+  //   herkennen: KRUIS_AANTAL of meer zwart, OF al 3 zwart als de robot recht op de lijn reed
+  //              (een schuin gekruiste lijn geeft vaak maar 3 zwarte sensoren tegelijk)
+  //   rechtdoor: zolang er 3 of meer zwart zijn + nog KRUIS_MS daarna (vroeger een vaste tijd,
+  //              waardoor hij bij lage snelheid nog op het kruispunt stond en de zijlijn volgde),
+  //              maximaal KRUIS_MAX_MS
+  //   pas een nieuw kruispunt als er tussendoor weer gewoon een lijn was (max 2 zwart)
+  static bool kruisVrij = true;
+  static unsigned long kruisStart = 0;
+  unsigned long nu = millis();
+  if (zwart <= 2) kruisVrij = true;
+  bool breed = (zwart >= KRUIS_AANTAL) || (zwart >= 3 && labs(laatstePositie) < KRUIS_RECHT);
+  if (breed && kruisVrij && !opKruispunt) {
+    opKruispunt = true;
+    kruisVrij = false;
+    kruisStart = nu;
+    if (runRobot) aantalKruispunten++;
+  }
+  if (opKruispunt) {
+    if (zwart >= 3) kruisTot = nu + KRUIS_MS;
+    if ((long)(nu - kruisTot) < 0 && nu - kruisStart < KRUIS_MAX_MS) {
+      lijnPositie = laatstePositie;   // rechtdoor: de positie van voor het kruispunt houden
       lijnGezien = true;
       kwijtSinds = 0;
       return;
     }
-  } else if (zwart <= 2) {
-    opKruispunt = false;   // pas vrijgeven als er weer gewoon een lijn is
+    opKruispunt = false;
   }
 
   // 3) achtergrond aftrekken en groepen zoeken
@@ -742,9 +771,12 @@ void handleSerial() {
 // ============================
 // Externe interrupt (knop)
 // ============================
-// De interrupt meldt enkel dat er een dalende flank was.
-// handleButton() controleert of de knop echt ingedrukt is en wacht daarna
-// tot hij stabiel losgelaten is, zodat prellen bij het loslaten niet meetelt.
+// De interrupt meldt enkel dat er een dalende flank was (knop gaat naar GND).
+// AANGEPAST 12/12: handleButton() kijkt nu ook zelf elke loop naar de pin.
+//   - de knop telt als ingedrukt als hij DEBOUNCE_MS onafgebroken laag is
+//     (ook als de interrupt een flank gemist heeft of door storing al gezet was)
+//   - daarna pas opnieuw "gewapend" als hij RELEASE_MS onafgebroken los is
+//   -> 1 keer drukken = 1 keer wisselen tussen START en STOP
 void IRAM_ATTR knopISR() {
   if (!knopFlag) {
     flankTijd = millis();
@@ -753,27 +785,30 @@ void IRAM_ATTR knopISR() {
 }
 
 void handleButton() {
-  static bool vergrendeld = false;
-  static unsigned long losSinds = 0;
+  static bool vergrendeld = false;      // true = al gewisseld, wachten tot de knop los is
+  static unsigned long laagSinds = 0;   // sinds wanneer de pin onafgebroken laag is (0 = niet laag)
+  static unsigned long losSinds  = 0;   // sinds wanneer de pin onafgebroken hoog is (0 = niet hoog)
   bool laag = (digitalRead(PIN_KNOP) == LOW);
+  unsigned long nu = millis();
 
-  if (vergrendeld) {
-    if (laag) {
-      losSinds = 0;
-    } else if (losSinds == 0) {
-      losSinds = millis();
-    } else if (millis() - losSinds >= RELEASE_MS) {
-      vergrendeld = false;
-      knopFlag = false;
-      losSinds = 0;
-    }
-  } else if (knopFlag && millis() - flankTijd >= DEBOUNCE_MS) {
-    knopFlag = false;
-    if (laag) {
+  if (laag) {
+    losSinds = 0;
+    if (laagSinds == 0) laagSinds = knopFlag ? flankTijd : nu;   // flank van de interrupt = beginmoment
+    if (laagSinds == 0) laagSinds = 1;                           // 0 is gereserveerd voor "niet laag"
+  } else {
+    laagSinds = 0;
+    knopFlag = false;                   // flank zonder echte druk (prellen/storing) vergeten
+    if (losSinds == 0) losSinds = nu;
+  }
+
+  if (!vergrendeld) {
+    if (laag && nu - laagSinds >= DEBOUNCE_MS) {
       vergrendeld = true;
-      losSinds = 0;
+      knopFlag = false;
       setRun(!runRobot, "knop");
     }
+  } else if (!laag && nu - losSinds >= RELEASE_MS) {
+    vergrendeld = false;                // knop stabiel los -> volgende druk telt weer
   }
 }
 
@@ -853,7 +888,7 @@ const char PAGE[] PROGMEM = R"rawliteral(
     <h2>Sensoren</h2>
     <button class="white" id="calw" onclick="cal('/calibrateWhite')">KALIBREER WIT</button>
     <button class="black" id="calb" onclick="cal('/calibrateBlack')">KALIBREER ZWART</button>
-    <p><b>Lijnpositie:</b> <span id="pos">...</span> &nbsp;(-3500 = links/D8, 0 = midden, +3500 = rechts/D1)</p>
+    <p><b>Lijnpositie:</b> <span id="pos">...</span> &nbsp;(-2500 = links/D7, 0 = midden, +2500 = rechts/D2; D1 en D8 niet gebruikt)</p>
     <p style="font-size:13px">uit/aan = meting met IR-leds uit/aan, refl = uit - aan (boven wit moet uit duidelijk hoger zijn dan aan)</p>
     <table>
       <thead><tr><th>sensor</th><th>uit</th><th>aan</th><th>refl</th><th>wit</th><th>zwart</th><th>norm</th><th></th></tr></thead>
@@ -866,6 +901,7 @@ const char PAGE[] PROGMEM = R"rawliteral(
     <p><b>Status:</b> <span id="state">...</span></p>
     <p><b>Debug:</b> <span id="dbg">...</span></p>
     <p><b>Motoren:</b> links <span id="ml">0</span>, rechts <span id="mr">0</span></p>
+    <p><b>Knop (GPIO11):</b> <span id="knop">...</span></p>
     <p><b>Cycli sinds start:</b> <span id="cyc">0</span></p>
     <p><b>EEPROM:</b> <span id="eep">...</span></p>
     <p><b>Basissnelheid:</b> <span id="bas">0</span> &nbsp; <b>Kruispunten:</b> <span id="kru">0</span></p>
@@ -918,6 +954,7 @@ const char PAGE[] PROGMEM = R"rawliteral(
         $('dbg').textContent = s.debug ? 'AAN' : 'UIT';
         $('cyc').textContent = s.cycles;
         $('ml').textContent = s.ml;
+        $('knop').textContent = s.knop ? 'INGEDRUKT' : 'los';   // 12/12: test of de ESP de knop ziet
         $('mr').textContent = s.mr;
         $('eep').textContent = s.eeprom ? 'OK' : 'NIET GEVONDEN';
         $('save').disabled = s.run;
@@ -1022,6 +1059,7 @@ void handleStatus() {
   j += ",\"basis\":";    j += String((int)huidigeBasis);
   j += ",\"kruis\":";    j += opKruispunt ? "true" : "false";
   j += ",\"gezien\":";   j += lijnGezien ? "true" : "false";
+  j += ",\"knop\":";     j += (digitalRead(PIN_KNOP) == LOW) ? "true" : "false";   // 12/12
   j += ",\"nkruis\":";   j += String((unsigned long)aantalKruispunten);
   j += ",\"rek\":";      j += String(rekentijdUs);
   j += ",\"stop\":\"";   j += stopReden;       j += "\"";
@@ -1165,6 +1203,17 @@ void cycle() {
       float vr = huidigeBasis * (1.0f - stuur) * SCHAAL_R;
       motorL = (int)clampl((long)vl, 0, MAX_PWM);   // AANGEPAST: begrensd op MAX_PWM (pagina toont echte waarde)
       motorR = (int)clampl((long)vr, 0, MAX_PWM);
+
+      // 14/12: het snelste (buitenste) wiel krijgt minstens MIN_PWM, anders blijft de robot
+      // in een scherpe bocht staan (N20 draait niet bij een lage PWM). Beide wielen worden in
+      // dezelfde verhouding opgeschaald, zodat de bocht even scherp blijft.
+      int buiten = max(motorL, motorR);
+      if (buiten == 0) {
+        motorL = motorR = MIN_PWM;
+      } else if (buiten < MIN_PWM) {
+        motorL = motorL * MIN_PWM / buiten;
+        motorR = motorR * MIN_PWM / buiten;
+      }
       aandrijven(PIN_IN1, motorL);
       aandrijven(PIN_IN3, motorR);
     }
